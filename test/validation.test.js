@@ -68,10 +68,51 @@ describe('user object validation tests', () => {
 });
 
 describe('task object validation tests', () => {
-  // it('8. The task schema requires a title.', () => {});
-  // it('9. If an isCompleted value is specified, it must be valid.', () => {});
-  // it('10. If an isCompleted value is not specified but the rest of the object is valid, a default of false is provided by validation.', () => {});
-  // it('11. If isCompleted in the provided object has the value true, it remains true after validation.', () => {});
+  it('8. The task schema requires a title.', () => {
+    const { error } = taskSchema.validate(
+      {
+        isCompleted: false,
+        priority: 'low',
+      },
+      { abortEarly: false },
+    );
+    expect(error.details.find((detail) => detail.context.key == 'title')).toBeDefined();
+  });
+
+  it('9. If an isCompleted value is specified, it must be valid.', () => {
+    const { error } = taskSchema.validate(
+      {
+        title: 'task title',
+        isCompleted: 'invalid isCompleted value',
+        priority: 'low',
+      },
+      { abortEarly: false },
+    );
+    expect(error.details.find((detail) => detail.context.key == 'isCompleted')).toBeDefined();
+  });
+
+  it('10. If an isCompleted value is not specified but the rest of the object is valid, a default of false is provided by validation.', () => {
+    const { value } = taskSchema.validate(
+      {
+        title: 'task title',
+        priority: 'low',
+      },
+      { abortEarly: false },
+    );
+    expect(value.isCompleted).toBe(false);
+  });
+
+  it('11. If isCompleted in the provided object has the value true, it remains true after validation.', () => {
+    const { value } = taskSchema.validate(
+      {
+        title: 'task title',
+        isCompleted: true,
+        priority: 'low',
+      },
+      { abortEarly: false },
+    );
+    expect(value.isCompleted).toBe(true);
+  });
 });
 
 describe('tests for patching tasks', () => {
