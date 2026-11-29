@@ -116,6 +116,25 @@ describe('task object validation tests', () => {
 });
 
 describe('tests for patching tasks', () => {
-  // it('12. The patchTaskSchema does not require a title.', () => {});
-  // it('13. If no value is provided for isCompleted this remains undefined in the returned value.', () => {});
+  it('12. The patchTaskSchema does not require a title.', () => {
+    const { error } = patchTaskSchema.validate(
+      {
+        isCompleted: true,
+        priority: 'low',
+      },
+      { abortEarly: false },
+    );
+    expect(error).toBeFalsy();
+  });
+
+  it('13. If no value is provided for isCompleted this remains undefined in the returned value.', () => {
+    const { value } = patchTaskSchema.validate(
+      {
+        title: 'task title',
+        priority: 'low',
+      },
+      { abortEarly: false },
+    );
+    expect(value.isCompleted).toBeUndefined();
+  });
 });
