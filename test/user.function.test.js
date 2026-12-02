@@ -27,7 +27,7 @@ describe('register a user ', () => {
       password: 'Pa$$word20',
     };
     saveRes = await agent.post('/api/users/register').send(newUser);
-    expect(saveRes.status).toBe(201);
+    expect(saveRes.statusCode).toBe(201);
   });
 
   it('47. Registration returns an object with the expected name.', () => {
