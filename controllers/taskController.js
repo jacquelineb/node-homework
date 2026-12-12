@@ -63,7 +63,7 @@ async function index(req, res) {
   if (max_date) {
     whereClause.createdAt = {
       ...whereClause.createdAt, //
-      lte: new Date(min_date), // Less than or equal to
+      lte: new Date(max_date), // Less than or equal to
     };
   }
 
