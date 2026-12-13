@@ -210,7 +210,6 @@ async function googlelogon(req, res) {
     user.hashedPassword = await hashPassword(
       process.env.GOOGLE_LOGON_PASSWORD_PLACEHOLDER + randomUUID(),
     );
-    console.log(user);
     const result = await createUserWithWelcomeTasks(user.name, user.email, user.hashedPassword);
     user = result.user;
   }
