@@ -181,7 +181,7 @@ async function logon(req, res) {
   }
 }
 
-async function googlelogon(req, res) {
+async function googleLogon(req, res) {
   const authorizationCode = req.body.code;
   const { tokens } = await oAuth2Client.getToken(authorizationCode);
   const loginTicket = await oAuth2Client.verifyIdToken({
@@ -226,6 +226,6 @@ function logoff(req, res) {
 module.exports = {
   register,
   logon,
-  googlelogon,
+  googleLogon,
   logoff,
 };
