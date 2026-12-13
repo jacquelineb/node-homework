@@ -3,8 +3,16 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const util = require('util');
 const scrypt = util.promisify(crypto.scrypt);
+const { OAuth2Client } = require('google-auth-library');
 const { userSchema } = require('../validation/userSchema');
 const { StatusCodes } = require('http-status-codes');
+
+require('dotenv').config();
+const client = new OAuth2Client(
+  process.env.GOOGLE_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_SECRET,
+  process.env.GOOGLE_REDIRECT_URI,
+);
 
 const prisma = require('../db/prisma');
 
@@ -168,6 +176,13 @@ async function logon(req, res) {
   }
 }
 
+async function googlelogon(req, res) {
+  console.log(req.body);
+  const authorizationCode = req.body.code;
+  const token = await client.getToken(authorizationCode);
+  console.log(token);
+}
+
 function logoff(req, res) {
   res.clearCookie('jwt', cookieFlags(req));
   res.sendStatus(200);
@@ -176,5 +191,6 @@ function logoff(req, res) {
 module.exports = {
   register,
   logon,
+  googlelogon,
   logoff,
 };
