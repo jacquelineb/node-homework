@@ -8,7 +8,7 @@ const { userSchema } = require('../validation/userSchema');
 const { StatusCodes } = require('http-status-codes');
 
 require('dotenv').config();
-const client = new OAuth2Client(
+const oAuth2Client = new OAuth2Client(
   process.env.GOOGLE_CLIENT_ID,
   process.env.GOOGLE_CLIENT_SECRET,
   process.env.GOOGLE_REDIRECT_URI,
@@ -177,10 +177,14 @@ async function logon(req, res) {
 }
 
 async function googlelogon(req, res) {
-  console.log(req.body);
   const authorizationCode = req.body.code;
-  const token = await client.getToken(authorizationCode);
-  console.log(token);
+  const { tokens } = await oAuth2Client.getToken(authorizationCode);
+  const loginTicket = await oAuth2Client.verifyIdToken({
+    idToken: tokens.id_token,
+    audience: process.env.GOOGLE_CLIENT_ID,
+  });
+
+  const { name, email } = loginTicket.payload;
 }
 
 function logoff(req, res) {
