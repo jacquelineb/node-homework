@@ -185,6 +185,89 @@ async function googlelogon(req, res) {
   });
 
   const { name, email } = loginTicket.payload;
+  let user = await prisma.user.findUnique({
+    where: {
+      email: email.toLowerCase(),
+    },
+  });
+  console.log(user);
+  /*
+  if (user) {
+    const csrfToken = setJwtCookie(req, res, user);
+    return res.status(200).json({ name: user.name, email, csrfToken });
+  } else {
+    // Create an account for the Google user
+  }
+  */
+
+  if (!user) {
+    console.log('account for google user does not exist yet, create one');
+    user = { email };
+    if (name.length < 3) {
+      user.name = name.padEnd(3, '0');
+    } else if (name.length > 30) {
+      user.name = name.substring(0, 30);
+    } else {
+      user.name = name;
+    }
+
+    user.hashedPassword = await hashPassword(
+      process.env.GOOGLE_LOGON_PASSWORD_PLACEHOLDER + randomUUID(),
+    );
+    console.log(user);
+    const result = await prisma.$transaction(async (tx) => {
+      // Create user
+      const newUser = await tx.user.create({
+        data: user,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      });
+
+      // Create welcome tasks for the user
+      const welcomeTasksData = [
+        {
+          title: 'Complete your profile',
+          userId: newUser.id,
+          priority: 'medium',
+        },
+        {
+          title: 'Add your first task',
+          userId: newUser.id,
+          priority: 'high',
+        },
+        {
+          title: 'Explore the app',
+          userId: newUser.id,
+          priority: 'low',
+        },
+      ];
+      await tx.task.createMany({ data: welcomeTasksData });
+
+      // Fetch the created tasks so we can return them
+      const welcomeTasks = await tx.task.findMany({
+        where: {
+          userId: newUser.id,
+          title: { in: welcomeTasksData.map((t) => t.title) },
+        },
+        select: {
+          id: true,
+          title: true,
+          isCompleted: true,
+          userId: true,
+          priority: true,
+        },
+      });
+      return { user: newUser, welcomeTasks };
+    });
+
+    user = result.user;
+  }
+
+  const csrfToken = setJwtCookie(req, res, user);
+  return res.status(200).json({ name: user.name, email, csrfToken });
 }
 
 function logoff(req, res) {
