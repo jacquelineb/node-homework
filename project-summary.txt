@@ -1,1 +1,15 @@
 https://jacq-node-homework.onrender.com/
+
+The extra feature I added to my project is OAuth Authentication with Google. This allows a user to
+log into the todo list application using their Google account. This can be tested using the Todo List
+frontend provided from Assignment 10 (https://github.com/Code-the-Dream-School/node-essentials-front-end).
+However, it requires the frontend environment variable VITE_GOOGLE_CLIENT_ID to match the backend's GOOGLE_CLIENT_ID
+environment variable.
+
+To add this feature, I created a user's route `/users/googleLogon`. This is a POST method and its request
+body must be in the form {authorizationCode: xxxxxxx}, where xxxxxxx is an authorization code from Google.
+
+I created the handler `googleLogon()` for this route in the userController.js file. When a user signs
+in using the Logon with Google button, this handler will check if an account with the user's Google
+email already exists. If not, an account will be created for them and they will be signed in. If an
+account already exists with the Google email, the user will be signed into the existing account.
