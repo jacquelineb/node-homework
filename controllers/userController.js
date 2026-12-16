@@ -3,8 +3,16 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const util = require('util');
 const scrypt = util.promisify(crypto.scrypt);
+const { OAuth2Client } = require('google-auth-library');
 const { userSchema } = require('../validation/userSchema');
 const { StatusCodes } = require('http-status-codes');
+
+require('dotenv').config();
+const oAuth2Client = new OAuth2Client(
+  process.env.GOOGLE_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_SECRET,
+  process.env.GOOGLE_REDIRECT_URI,
+);
 
 const prisma = require('../db/prisma');
 
@@ -36,6 +44,57 @@ async function comparePassword(inputPassword, storedHash) {
   const keyBuffer = Buffer.from(key, 'hex');
   const derivedKey = await scrypt(inputPassword, salt, 64);
   return crypto.timingSafeEqual(keyBuffer, derivedKey);
+}
+
+async function createUserWithWelcomeTasks(name, email, hashedPassword) {
+  const result = await prisma.$transaction(async (tx) => {
+    // Create user
+    const newUser = await tx.user.create({
+      data: { name, email, hashedPassword },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+      },
+    });
+
+    // Create welcome tasks for the user
+    const welcomeTasksData = [
+      {
+        title: 'Complete your profile',
+        userId: newUser.id,
+        priority: 'medium',
+      },
+      {
+        title: 'Add your first task',
+        userId: newUser.id,
+        priority: 'high',
+      },
+      {
+        title: 'Explore the app',
+        userId: newUser.id,
+        priority: 'low',
+      },
+    ];
+    await tx.task.createMany({ data: welcomeTasksData });
+
+    // Fetch the created tasks so we can return them
+    const welcomeTasks = await tx.task.findMany({
+      where: {
+        userId: newUser.id,
+        title: { in: welcomeTasksData.map((t) => t.title) },
+      },
+      select: {
+        id: true,
+        title: true,
+        isCompleted: true,
+        userId: true,
+        priority: true,
+      },
+    });
+    return { user: newUser, welcomeTasks };
+  });
+  return result;
 }
 
 async function register(req, res, next) {
@@ -89,53 +148,7 @@ async function register(req, res, next) {
   const { name, email, hashedPassword } = value;
 
   try {
-    const result = await prisma.$transaction(async (tx) => {
-      // Create user
-      const newUser = await tx.user.create({
-        data: { name, email, hashedPassword },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      });
-
-      // Create welcome tasks for the user
-      const welcomeTasksData = [
-        {
-          title: 'Complete your profile',
-          userId: newUser.id,
-          priority: 'medium',
-        },
-        {
-          title: 'Add your first task',
-          userId: newUser.id,
-          priority: 'high',
-        },
-        {
-          title: 'Explore the app',
-          userId: newUser.id,
-          priority: 'low',
-        },
-      ];
-      await tx.task.createMany({ data: welcomeTasksData });
-
-      // Fetch the created tasks so we can return them
-      const welcomeTasks = await tx.task.findMany({
-        where: {
-          userId: newUser.id,
-          title: { in: welcomeTasksData.map((t) => t.title) },
-        },
-        select: {
-          id: true,
-          title: true,
-          isCompleted: true,
-          userId: true,
-          priority: true,
-        },
-      });
-      return { user: newUser, welcomeTasks };
-    });
+    const result = await createUserWithWelcomeTasks(name, email, hashedPassword);
     const csrfToken = setJwtCookie(req, res, result.user);
     return res.status(201).json({
       user: result.user,
@@ -168,6 +181,43 @@ async function logon(req, res) {
   }
 }
 
+async function googleLogon(req, res) {
+  const authorizationCode = req.body.code;
+  const { tokens } = await oAuth2Client.getToken(authorizationCode);
+  const loginTicket = await oAuth2Client.verifyIdToken({
+    idToken: tokens.id_token,
+    audience: process.env.GOOGLE_CLIENT_ID,
+  });
+
+  const { name, email } = loginTicket.payload;
+  let user = await prisma.user.findUnique({
+    where: {
+      email: email.toLowerCase(),
+    },
+  });
+
+  if (!user) {
+    // Create an account for the Google user
+    user = { email };
+    if (name.length < 3) {
+      user.name = name.padEnd(3, '0');
+    } else if (name.length > 30) {
+      user.name = name.substring(0, 30);
+    } else {
+      user.name = name;
+    }
+
+    user.hashedPassword = await hashPassword(
+      process.env.GOOGLE_LOGON_PASSWORD_PLACEHOLDER + randomUUID(),
+    );
+    const result = await createUserWithWelcomeTasks(user.name, user.email, user.hashedPassword);
+    user = result.user;
+  }
+
+  const csrfToken = setJwtCookie(req, res, user);
+  return res.status(200).json({ name: user.name, email, csrfToken });
+}
+
 function logoff(req, res) {
   res.clearCookie('jwt', cookieFlags(req));
   res.sendStatus(200);
@@ -176,5 +226,6 @@ function logoff(req, res) {
 module.exports = {
   register,
   logon,
+  googleLogon,
   logoff,
 };
